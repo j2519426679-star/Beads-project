@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>拼点小图</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Courier New", monospace;
+            image-rendering: pixelated;
+        }
+
+        /* 像素网格背景（还原图纸质感） */
+        body {
+            background-color: #e8dcc8;
+            background-image:
+                linear-gradient(#d4c7b0 1px, transparent 1px),
+                linear-gradient(90deg, #d4c7b0 1px, transparent 1px);
+            background-size: 8px 8px;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        /* 像素气泡标题 */
+        .title {
+            text-align: center;
+            font-size: 28px;
+            font-weight: bold;
+            color: #000;
+            background: #fff;
+            border: 4px solid #000;
+            border-radius: 8px;
+            padding: 12px;
+            position: relative;
+            margin-bottom: 30px;
+            box-shadow: 4px 4px 0 #000;
+        }
+        .title::after {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 30px;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-left: 4px solid #000;
+            border-bottom: 4px solid #000;
+        }
+        .title::before {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 38px;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-right: 4px solid #000;
+            border-bottom: 4px solid #000;
+        }
+
+        .flex {
+            display: flex;
+            gap: 20px;
+        }
+
+        /* 像素气泡面板 */
+        .panel {
+            background: #fff;
+            border: 4px solid #000;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+            position: relative;
+            box-shadow: 4px 4px 0 #000;
+        }
+        .panel::after {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 20px;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-left: 4px solid #000;
+            border-bottom: 4px solid #000;
+        }
+        .panel::before {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 28px;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-right: 4px solid #000;
+            border-bottom: 4px solid #000;
+        }
+
+        .panel h2 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #000;
+            font-weight: bold;
+        }
+
+        /* 像素风上传框 */
+        #uploadImg {
+            border: 3px solid #000;
+            width: 100%;
+            padding: 6px;
+            margin-bottom: 10px;
+            background: #fff;
+            font-size: 12px;
+        }
+
+        #preview {
+            width: 100px;
+            height: 100px;
+            border: 3px solid #000;
+            display: none;
+            margin: 0 auto;
+            background: #fff;
+            image-rendering: pixelated;
+        }
+
+        /* 像素气泡模板选项 */
+        .template-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .temp {
+            text-align: center;
+            border: 3px solid #000;
+            border-radius: 4px;
+            padding: 8px;
+            cursor: pointer;
+            background: #fff;
+            font-weight: bold;
+            transition: all 0.1s;
+        }
+
+        .temp.active {
+            background: #ffeb3b;
+            transform: translate(1px, 1px);
+            box-shadow: 2px 2px 0 #000;
+        }
+
+        /* 像素风按钮 */
+        button {
+            width: 100%;
+            padding: 10px;
+            border: 3px solid #000;
+            border-radius: 4px;
+            background: #fff;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 8px;
+            transition: all 0.1s;
+            box-shadow: 3px 3px 0 #000;
+        }
+
+        button:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0 #000;
+        }
+
+        button:nth-child(1) { background: #ff5252; color: #fff; }
+        button:nth-child(2) { background: #42a5f5; color: #fff; }
+        button:nth-child(3) { background: #66bb6a; color: #fff; }
+
+        /* 像素画布（还原图纸网格） */
+        #canvas {
+            background: #fff;
+            border: 4px solid #000;
+            border-radius: 8px;
+            display: grid;
+            gap: 1px;
+            padding: 8px;
+            min-height: 480px;
+            background-image:
+                linear-gradient(#000 1px, transparent 1px),
+                linear-gradient(90deg, #000 1px, transparent 1px);
+            background-size: 100% 100%;
+            box-shadow: 4px 4px 0 #000;
+            position: relative;
+        }
+
+        .pixel {
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            border: 1px solid rgba(0,0,0,0.1);
+        }
+
+        /* 像素气泡信息栏 */
+        #info {
+            margin-top: 14px;
+            background: #fff;
+            border: 4px solid #000;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 13px;
+            font-weight: bold;
+            box-shadow: 4px 4px 0 #000;
+            position: relative;
+        }
+        #info::after {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 20px;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-left: 4px solid #000;
+            border-bottom: 4px solid #000;
+        }
+        #info::before {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 28px;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-right: 4px solid #000;
+            border-bottom: 4px solid #000;
+        }
+
+        /* 像素气泡颜色清单 */
+        #colorResult {
+            margin-top: 14px;
+            background: #fff;
+            border: 4px solid #000;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            max-height: 180px;
+            overflow-y: auto;
+            box-shadow: 4px 4px 0 #000;
+            position: relative;
+        }
+        #colorResult::after {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 20px;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-left: 4px solid #000;
+            border-bottom: 4px solid #000;
+        }
+        #colorResult::before {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 28px;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-right: 4px solid #000;
+            border-bottom: 4px solid #000;
+        }
+
+        .color-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .color-box {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #000;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1 class="title">拼点小图</h1>
+        <div class="flex">
+            <div style="width: 280px;">
+                <div class="panel">
+                    <h2>1. 上传图片</h2>
+                    <input type="file" id="uploadImg" accept="image/png,image/jpeg">
+                    <img id="preview">
+                </div>
+
+                <div class="panel">
+                    <h2>2. 选择模板</h2>
+                    <div class="template-group">
+                        <div class="temp active" data-type="cable">数据线收纳</div>
+                        <div class="temp" data-type="luggage">行李牌（含系带）</div>
+                        <div class="temp" data-type="switch">开关框</div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2>3. 操作</h2>
+                    <button id="btnCreate">生成拼豆</button>
+                    <button id="btnFlip">水平镜像翻转</button>
+                    <button id="btnClear">清空</button>
+                </div>
+            </div>
+
+            <div style="flex:1;">
+                <div id="canvas"></div>
+                <div id="info">状态：等待生成</div>
+                <div id="colorResult">请先生成拼豆</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentType = "cable";
+        let gridData = [];
+        let originalGrid = [];
+        let flip = false;
+
+        let beadColors = [
+            { name: "白色", r: 255, g: 255, b: 255, code: "A001" },
+            { name: "黑色", r: 0, g: 0, b: 0, code: "A002" },
+            { name: "大红", r: 255, g: 0, b: 0, code: "A003" },
+            { name: "宝蓝", r: 0, g: 0, b: 255, code: "A004" },
+            { name: "明黄", r: 255, g: 255, b: 0, code: "A005" },
+            { name: "草绿", r: 0, g: 255, b: 0, code: "A006" },
+            { name: "粉色", r: 255, g: 160, b: 160, code: "A007" },
+            { name: "浅灰", r: 200, g: 200, b: 200, code: "A008" },
+        ];
+
+        window.onload = function () {
+            initEvents();
+        };
+
+        function initEvents() {
+            let temps = document.querySelectorAll(".temp");
+            temps.forEach(t => {
+                t.addEventListener("click", () => {
+                    temps.forEach(x => x.classList.remove("active"));
+                    t.classList.add("active");
+                    currentType = t.dataset.type;
+                });
+            });
+
+            document.getElementById("uploadImg").addEventListener("change", (e) => {
+                let file = e.target.files[0];
+                if (!file) return;
+                let reader = new FileReader();
+                reader.onload = (ev) => {
+                    let img = document.getElementById("preview");
+                    img.src = ev.target.result;
+                    img.style.display = "block";
+                };
+                reader.readAsDataURL(file);
+            });
+
+            document.getElementById("btnCreate").addEventListener("click", buildFull);
+            document.getElementById("btnFlip").addEventListener("click", () => {
+                flip = !flip;
+                renderGrid();
+            });
+            document.getElementById("btnClear").addEventListener("click", () => {
+                gridData = [];
+                document.getElementById("canvas").innerHTML = "";
+                document.getElementById("colorResult").innerHTML = "已清空";
+                document.getElementById("info").innerText = "状态：已清空";
+            });
+        }
+
+        function buildFull() {
+            let img = document.getElementById("preview");
+            if (!img.src) {
+                alert("请先上传图片");
+                return;
+            }
+            let canvas = document.createElement("canvas");
+            let ctx = canvas.getContext("2d");
+            let targetSize = 40;
+            canvas.width = targetSize;
+            canvas.height = targetSize;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(img, 0, 0, targetSize, targetSize);
+            let data = ctx.getImageData(0, 0, targetSize, targetSize).data;
+            let pixels = [];
+
+            for (let y = 0; y < targetSize; y++) {
+                let row = [];
+                for (let x = 0; x < targetSize; x++) {
+                    let i = (y * targetSize + x) * 4;
+                    let r = data[i];
+                    let g = data[i + 1];
+                    let b = data[i + 2];
+                    row.push(findNearestColor(r, g, b));
+                }
+                pixels.push(row);
+            }
+
+            if (currentType === "luggage") {
+                pixels = makeLuggageTag(pixels);
+            } else if (currentType === "cable") {
+                pixels = makeCableOrganizer(pixels);
+            } else if (currentType === "switch") {
+                pixels = makeSwitchCover(pixels);
+            }
+
+            pixels = removeIsolated(pixels);
+            gridData = pixels;
+            renderGrid();
+            countColors();
+        }
+
+        function makeLuggageTag(p) {
+            let w = 12, h = 20;
+            let out = [];
+            for (let y = 0; y < h + 30; y++) {
+                let row = [];
+                for (let x = 0; x < w; x++) {
+                    let c = p[Math.min(y, h - 1)][Math.min(x, w - 1)];
+                    if (y < 4 && x >= 5 && x <= 6) c = beadColors[0];
+                    if (y >= h + 2) {
+                        if (x === 5 || x === 6) c = beadColors[1];
+                        if (y >= h + 25 && x >= 4 && x <= 7) c = beadColors[1];
+                        if (y >= h + 26 && x >= 5 && x <= 6) c = beadColors[0];
+                    }
+                    row.push(c);
+                }
+                out.push(row);
+            }
+            return out;
+        }
+
+        function makeCableOrganizer(p) {
+            let w = 24, h = 24;
+            let out = [];
+            for (let y = 0; y < h; y++) {
+                let row = [];
+                for (let x = 0; x < w + 16; x++) {
+                    let c = beadColors[0];
+                    if (x >= 8 && x < w + 8) {
+                        c = p[y][x - 8];
+                    }
+                    if (x < 4 && y >= 8 && y <= 12) c = beadColors[1];
+                    if (x >= 2 && x < 6 && y >= 10 && y <= 12) c = beadColors[1];
+                    if (x >= w + 6 && x <= w + 10 && y >= 8 && y <= 12) c = beadColors[1];
+                    if (x >= w + 7 && x <= w + 9 && y >= 9 && y <= 11) c = beadColors[0];
+                    row.push(c);
+                }
+                out.push(row);
+            }
+            return out;
+        }
+
+        function makeSwitchCover(p) {
+            let size = 40;
+            let out = [];
+            for (let y = 0; y < size; y++) {
+                let row = [];
+                for (let x = 0; x < size; x++) {
+                    let c = p[y][x];
+                    if (x >= 11 && x <= 28 && y >= 11 && y <= 28) {
+                        c = beadColors[0];
+                    }
+                    row.push(c);
+                }
+                out.push(row);
+            }
+            return out;
+        }
+
+        function findNearestColor(r, g, b) {
+            let best = beadColors[0];
+            let minDist = 999999;
+            for (let c of beadColors) {
+                let dr = r - c.r;
+                let dg = g - c.g;
+                let db = b - c.b;
+                let dist = dr * dr + dg * dg + db * db;
+                if (dist < minDist) {
+                    minDist = dist;
+                    best = c;
+                }
+            }
+            return best;
+        }
+
+        function removeIsolated(grid) {
+            let h = grid.length;
+            let w = grid[0].length;
+            let out = JSON.parse(JSON.stringify(grid));
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    let cnt = 0;
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (dy === 0 && dx === 0) continue;
+                            if (grid[y + dy][x + dx].code !== "A001") cnt++;
+                        }
+                    }
+                    if (cnt < 2) out[y][x] = beadColors[0];
+                }
+            }
+            return out;
+        }
+
+        function renderGrid() {
+            let box = document.getElementById("canvas");
+            box.innerHTML = "";
+            let g = flip ? gridData.map(row => [...row].reverse()) : gridData;
+            let h = g.length;
+            let w = g[0].length;
+            box.style.gridTemplateColumns = `repeat(${w}, 1fr)`;
+
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    let c = g[y][x];
+                    let div = document.createElement("div");
+                    div.className = "pixel";
+                    div.style.backgroundColor = `rgb(${c.r},${c.g},${c.b})`;
+                    div.innerText = c.code.substring(1);
+                    box.appendChild(div);
+                }
+            }
+            document.getElementById("info").innerText =
+                `模板：${currentType} | 尺寸：${w}×${h} | 镜像：${flip ? "开" : "关"}`;
+        }
+
+        function countColors() {
+            let box = document.getElementById("colorResult");
+            box.innerHTML = "";
+            let count = {};
+            for (let row of gridData) {
+                for (let c of row) {
+                    if (c.code === "A001") continue;
+                    count[c.code] = (count[c.code] || 0) + 1;
+                }
+            }
+            let total = 0;
+            for (let code in count) {
+                let c = beadColors.find(x => x.code === code);
+                total += count[code];
+                let item = document.createElement("div");
+                item.className = "color-item";
+                item.innerHTML = `
+                    <div class="color-box" style="background:rgb(${c.r},${c.g},${c.b})"></div>
+                    ${c.name} (${code})：${count[code]}颗
+                `;
+                box.appendChild(item);
+            }
+            let totalDiv = document.createElement("div");
+            totalDiv.style.width = "100%";
+            totalDiv.style.fontWeight = "bold";
+            totalDiv.innerText = `总计：${total} 颗拼豆`;
+            box.prepend(totalDiv);
+        }
+    </script>
+</body>
+</html>

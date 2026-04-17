@@ -1,3 +1,22 @@
+from flask import Flask, render_template, request, jsonify, send_from_directory
+from PIL import Image, ImageEnhance
+import pandas as pd
+import numpy as np
+import os
+import matplotlib.pyplot as plt
+
+# --- 核心初始化 ---
+app = Flask(__name__)
+UPLOAD_FOLDER = 'static/uploads'
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# 确保兼容性
+try:
+    LANCZOS = Image.Resampling.LANCZOS
+    NEAREST = Image.Resampling.NEAREST
+except AttributeError:
+    LANCZOS = Image.LANCZOS
+    NEAREST = Image.NEAREST
 # ==============================================
 # 1. 基础准备：导入工具库 + 兼容旧版本
 # ==============================================
@@ -26,11 +45,30 @@ class BeadPalette:
         self._load_palette()
 
     def _load_palette(self):
-        df = pd.read_csv(self.csv_path, encoding="utf-8")
-        for _, row in df.iterrows():
-            code = row["code"]
-            rgb = (int(row["rgb_r"]), int(row["rgb_g"]), int(row["rgb_b"]))
-            self.colors[code] = rgb
+        try:
+            # 1. 读取 CSV，确保识别表头
+            df = pd.read_csv(self.csv_path, encoding="utf-8")
+
+            # 2. 自动清理列名中可能存在的空格（防止因空格导致找不到列）
+            df.columns = df.columns.str.strip()
+
+            # 3. 打印当前识别到的列名，方便你在控制台核对
+            print(f"📊 CSV Columns identified: {df.columns.tolist()}")
+
+            for _, row in df.iterrows():
+                # 直接使用截屏中的列名进行匹配
+                code = str(row["code"])
+                # 强制转换为整数，确保颜色计算准确
+                r = int(row["rgb_r"])
+                g = int(row["rgb_g"])
+                b = int(row["rgb_b"])
+
+                self.colors[code] = (r, g, b)
+
+            print(f"✅ Successfully matched {len(self.colors)} Artkal colors!")
+
+        except Exception as e:
+            print(f"❌ Error: Could not process CSV data. Details: {e}")
 
     def get_rgb_by_code(self, code):
         return self.colors.get(code, (255, 255, 255))
@@ -280,9 +318,84 @@ def count_beads(mat, bg_mask, processor):
 # ==============================================
 # 7. 主程序（所有打印信息改为英文）
 # ==============================================
-if __name__ == "__main__":
+from flask import Flask, render_template, request, jsonify, send_from_directory
+import os
+
+# 初始化 Flask 应用
+app = Flask(__name__)
+
+# 配置静态资源和上传路径
+UPLOAD_FOLDER = 'static/uploads'
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# 实例化类目 (BeadPalette, ImageProcessor 等)
+palette = BeadPalette("artkal_a.csv")
+processor = ImageProcessor(palette)
+exporter = Exporter(processor, palette)
+template_gen = TemplateGenerator()
+
+
+# 路由 1: 访问主页
+@app.route('/')
+def index():
+    return render_template('交互.html')
+
+
+# 路由 2: 处理图片生成的接口
+@app.route('/generate', methods=['POST'])
+def generate():
+    try:
+        # --- 输入验证 ---
+        if 'image' not in request.files:
+            return jsonify({"error": "No image uploaded"}), 400
+
+        file = request.files['image']
+        if file.filename == '':
+            return jsonify({"error": "Empty filename"}), 400
+
+        # 保存图片到 static 供处理
+        img_path = os.path.join(UPLOAD_FOLDER, file.filename)
+        file.save(img_path)
+
+        # 接收前端选择的模板类型
+        template_type = request.form.get('type', 'luggage')
+
+        # --- 调用原有的算法逻辑 ---
+        img, bg_mask = processor.load_and_preprocess(img_path)
+
+        # 设定生成 PDF 的保存路径
+        pdf_filename = f"output_{template_type}.pdf"
+        pdf_path = os.path.join('static', pdf_filename)
+
+        # 根据类型执行对应的逻辑
+        if template_type == 'luggage':
+            l_img, l_bg = processor.resize_to_template(img, bg_mask, 40, 60)
+            l_mat, l_mask = processor.pixelize(l_img, l_bg, 40, 60)
+            m_color = processor.get_main_color(l_mat, l_mask)
+            final, f_mask = template_gen.luggage_tag(l_mat, l_mask, palette, m_color)
+            exporter.export_pdf(final, f_mask, pdf_path)
+
+        # (此处可继续添加 cable 和 switch 的判断逻辑)
+
+        # 返回 JSON 结果给前端 (实现 Great interface 交互 [cite: 27, 47])
+        return jsonify({
+            "success": True,
+            "pdf_url": f"/static/{pdf_filename}",
+            "message": "Success! Template generated."
+        })
+
+    except Exception as e:
+        # 错误处理：返回错误信息给前端
+        return jsonify({"error": str(e)}), 500
+
+
+# 启动服务器
+if __name__ == '__main__':
+    # 运行后在浏览器打开 http://127.0.0.1:5000
+    app.run(debug=True, port=5000)
+
     CSV_PATH = "artkal_a.csv"
-    IMG_PATH = "test4.jpg"
+    IMG_PATH = "static/test4.jpg"
 
     # 初始化组件
     palette = BeadPalette(CSV_PATH)
@@ -339,3 +452,7 @@ if __name__ == "__main__":
         print(f"Color Code {code}: {num} beads")
 
     print("\n🎉 All templates generated + bead count completed!")
+
+    if __name__ == '__main__':
+        # 这一行确保服务器跑起来
+        app.run(debug=True, port=5000)
